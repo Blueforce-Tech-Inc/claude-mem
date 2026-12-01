@@ -15,6 +15,8 @@ interface HeaderProps {
   onThemeChange: (theme: ThemePreference) => void;
   onContextPreviewToggle: () => void;
   onShowHelp?: () => void;
+  /** EE-only slot (ee branch): the tenant key login/status button. */
+  eeSlot?: React.ReactNode;
 }
 
 export function Header({
@@ -27,6 +29,7 @@ export function Header({
   onThemeChange,
   onContextPreviewToggle,
   onShowHelp
+  , eeSlot
 }: HeaderProps) {
   useSpinningFavicon(isProcessing);
 
@@ -63,6 +66,7 @@ export function Header({
         </a>
       </div>
       <div className="status">
+        {eeSlot}
         <a
           href="https://docs.claude-mem.ai"
           target="_blank"

@@ -12,6 +12,8 @@ import { useSettings } from './hooks/useSettings';
 import { usePagination } from './hooks/usePagination';
 import { useSessionCatalog } from './hooks/useSessionCatalog';
 import { useTheme } from './hooks/useTheme';
+import { installEeNetworkHooks, probeUnauthorized, readEeKey, clearEeKey } from './ee-auth';
+import { EeKeyLoginModal } from './components/EeKeyLoginModal';
 import { Observation, Summary, UserPrompt, FeedItemId, FeedItemType } from './types';
 import { buildFeedItems, mergeAndDeduplicateByProject } from './utils/data';
 import { removeLoadedRow } from './utils/feed-deletion';
@@ -59,6 +61,10 @@ export function App() {
   const [paginatedSummaries, setPaginatedSummaries] = useState<Summary[]>([]);
   const [paginatedPrompts, setPaginatedPrompts] = useState<UserPrompt[]>([]);
   const [feedLoadError, setFeedLoadError] = useState<string | null>(null);
+  const [eeModalOpen, setEeModalOpen] = useState(false);
+  const [eeModalReason, setEeModalReason] = useState<'unauthorized' | 'manual'>('manual');
+  const [eeHasKey, setEeHasKey] = useState<boolean>(() => readEeKey().length > 0);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const handledDeletionsRef = useRef(new Set<string>());
   // A page started before a session was deleted must not restore its old rows,
   // even if a live row has since re-created that same session identity.
@@ -100,6 +106,27 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  // EE tenant adaptation (ee branch): install the X-API-Key fetch/EventSource
+  // hooks once, then probe the backend. Standalone deployments answer 200 and
+  // nothing else happens; EE deployments without a stored key answer 401 and
+  // the key login modal opens. Saving a key bumps reloadNonce so every
+  // pagination/window refetches with the new credential.
+  useEffect(() => {
+    installEeNetworkHooks();
+    void probeUnauthorized().then(unauthorized => {
+      if (unauthorized && !readEeKey()) {
+        setEeModalReason('unauthorized');
+        setEeModalOpen(true);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (reloadNonce > 0) {
+      window.location.reload();
+    }
+  }, [reloadNonce]);
 
   useEffect(() => {
     const next = scopeForRoute(route, currentFilter);
@@ -355,9 +382,39 @@ export function App() {
         themePreference={preference}
         onThemeChange={setThemePreference}
         onContextPreviewToggle={toggleContextPreview}
+        eeSlot={
+          <button
+            type="button"
+            className="icon-link"
+            title={eeHasKey ? '租户 Key 已设置（点击管理/登出）' : '租户 Key 登录'}
+            aria-label={eeHasKey ? '管理租户 Key' : '租户 Key 登录'}
+            onClick={() => {
+              setEeModalReason('manual');
+              setEeModalOpen(true);
+            }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+            </svg>
+            <span style={{ fontSize: 11 }}>{eeHasKey ? 'EE Key' : '租户 Key 登录'}</span>
+          </button>
+        }
         onShowHelp={settings.CLAUDE_MEM_BACKEND === 'java' ? undefined : () => {
           setStoredWelcomeDismissed(false);
           setWelcomeDismissed(false);
+        }}
+      />
+
+      <EeKeyLoginModal
+        open={eeModalOpen}
+        reason={eeModalReason}
+        onClose={() => setEeModalOpen(false)}
+        onKeySaved={() => {
+          setEeHasKey(readEeKey().length > 0);
+          // Full reload is the cheapest way to re-run every fetch/SSE with the
+          // new credential; sessionStorage keeps the key across the reload.
+          setReloadNonce(n => n + 1);
         }}
       />
 
