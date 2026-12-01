@@ -94,7 +94,9 @@ export function installEeNetworkHooks(): void {
 export async function probeUnauthorized(): Promise<boolean> {
   try {
     const res = await fetch('/api/observations?limit=1');
-    return res.status === 401;
+    // EE edge: 401 invalid key, 403 tenant_required when no key is presented.
+    // Both mean "this deployment needs a tenant key".
+    return res.status === 401 || res.status === 403;
   } catch {
     return false;
   }
