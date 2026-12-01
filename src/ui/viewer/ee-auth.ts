@@ -75,6 +75,11 @@ export function installEeNetworkHooks(): void {
     }
     const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
     if (!headers.has('X-API-Key')) headers.set('X-API-Key', key);
+    if (input instanceof Request) {
+      // Re-wrap the Request so method/body/signal/credentials survive; only the
+      // header set is replaced.
+      return originalFetch(new Request(input, { ...init, headers }));
+    }
     const nextInit: RequestInit = { ...init, headers };
     return originalFetch(url, nextInit);
   };
