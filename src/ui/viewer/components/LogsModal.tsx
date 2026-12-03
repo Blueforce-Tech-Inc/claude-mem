@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { logAccessUnavailableMessage } from './logs-availability';
 
 type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 type LogComponent = 'HOOK' | 'WORKER' | 'SDK' | 'PARSER' | 'DB' | 'SYSTEM' | 'HTTP' | 'SESSION' | 'CHROMA' | 'OTHER';
@@ -74,6 +75,7 @@ export function LogsDrawer({ isOpen, onClose }: LogsDrawerProps) {
   const [logs, setLogs] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [height, setHeight] = useState(350);
   const [isResizing, setIsResizing] = useState(false);
@@ -142,10 +144,22 @@ export function LogsDrawer({ isOpen, onClose }: LogsDrawerProps) {
     try {
       const response = await fetch('/api/logs');
       if (!response.ok) {
+        const readOnlyMessage = logAccessUnavailableMessage(response.status);
+        if (readOnlyMessage) {
+          if (request === requestSeqRef.current) {
+            setLogs('');
+            setError(null);
+            setUnavailable(readOnlyMessage);
+          }
+          return;
+        }
         throw new Error(`Failed to fetch logs: ${response.statusText}`);
       }
       const data = await response.json();
-      if (request === requestSeqRef.current) setLogs(data.logs || '');
+      if (request === requestSeqRef.current) {
+        setLogs(data.logs || '');
+        setUnavailable(null);
+      }
     } catch (err) {
       if (request === requestSeqRef.current) setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
@@ -242,13 +256,13 @@ export function LogsDrawer({ isOpen, onClose }: LogsDrawerProps) {
   }, [isOpen, fetchLogs]);
 
   useEffect(() => {
-    if (!isOpen || !autoRefresh) {
+    if (!isOpen || !autoRefresh || unavailable) {
       return;
     }
 
     const interval = setInterval(fetchLogs, 2000);
     return () => clearInterval(interval);
-  }, [isOpen, autoRefresh, fetchLogs]);
+  }, [isOpen, autoRefresh, unavailable, fetchLogs]);
 
   const toggleLevel = useCallback((level: LogLevel) => {
     setActiveLevels(prev => {
@@ -375,6 +389,7 @@ export function LogsDrawer({ isOpen, onClose }: LogsDrawerProps) {
               type="checkbox"
               checked={autoRefresh}
               onChange={(e) => setAutoRefresh(e.target.checked)}
+              disabled={Boolean(unavailable)}
             />
             Auto-refresh
           </label>
@@ -399,7 +414,7 @@ export function LogsDrawer({ isOpen, onClose }: LogsDrawerProps) {
           <button
             className="console-control-btn console-clear-btn"
             onClick={handleClearLogs}
-            disabled={isLoading}
+            disabled={isLoading || Boolean(unavailable)}
             title="Clear logs"
           >
             🗑
@@ -488,10 +503,15 @@ export function LogsDrawer({ isOpen, onClose }: LogsDrawerProps) {
           ⚠ {error}
         </div>
       )}
+      {unavailable && (
+        <div className="console-error console-readonly" role="status">
+          {unavailable}
+        </div>
+      )}
 
       <div className="console-content" ref={contentRef}>
         <div className="console-logs">
-          {filteredLines.length === 0 ? (
+          {unavailable ? null : filteredLines.length === 0 ? (
             <div className="log-line log-line-empty">No logs available</div>
           ) : (
             filteredLines.map((line, index) => renderLogLine(line, index))
