@@ -215,22 +215,42 @@ export function installEeNetworkHooks(): void {
     }
   }
 
-  const createEventSource = (url: string | URL, init?: EventSourceInit): EventSource => {
-    const target = url.toString();
-    const key = readEeKey();
-    try {
-      const parsed = new URL(target, window.location.origin);
-      if (key && parsed.origin === window.location.origin && parsed.pathname === '/stream') {
-        return new FetchEventSource(target, key) as unknown as EventSource;
+  // MUST be a class, not an arrow function: the application calls
+  // `new EventSource(...)`. An arrow wrapper is not constructible and throws
+  // "EventSource is not a constructor". A class also survives esbuild minification,
+  // which is free to rewrite a plain function into an arrow.
+  class PatchedEventSource extends EventTarget {
+    constructor(url: string | URL, init?: EventSourceInit) {
+      super();
+      const target = url.toString();
+      const key = readEeKey();
+      try {
+        const parsed = new URL(target, window.location.origin);
+        if (key && parsed.origin === window.location.origin && parsed.pathname === '/stream') {
+          // Key-authenticated stream: EventSource cannot set headers, so use the
+          // fetch-backed implementation which injects X-API-Key.
+          return new FetchEventSource(target, key) as unknown as PatchedEventSource;
+        }
+      } catch {
+        // Fall through to the native EventSource for unusual URLs.
       }
-    } catch {
-      // Fall through to the native EventSource for unusual URLs.
+      // No key (BFF SSO cookie or standalone CE): delegate to the native client.
+      // Never append credentials to the URL.
+      return new OriginalEventSource(target, {
+        ...init,
+        withCredentials: true,
+      }) as unknown as PatchedEventSource;
     }
-    // No key (BFF SSO cookie or standalone CE): delegate to the native client.
-    // Never append credentials to the URL.
-    return new OriginalEventSource(target, { ...init, withCredentials: true });
-  };
-  w.EventSource = createEventSource as unknown as typeof EventSource;
+  }
+
+  // Preserve the static constants callers may read off the global constructor.
+  // Guard for non-browser environments where the native global is absent.
+  const EventSourceWithStatics = Object.assign(PatchedEventSource, {
+    CONNECTING: OriginalEventSource?.CONNECTING ?? CONNECTING,
+    OPEN: OriginalEventSource?.OPEN ?? OPEN,
+    CLOSED: OriginalEventSource?.CLOSED ?? CLOSED,
+  });
+  w.EventSource = EventSourceWithStatics as unknown as typeof EventSource;
 }
 
 /** True when the backend refused the request for missing/invalid credentials. */
