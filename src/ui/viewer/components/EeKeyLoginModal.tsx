@@ -1,6 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { clearEeKey, writeEeKey, type EeSsoProbe } from '../ee-auth';
 
+/**
+ * Explicit colors: the global `button` rule paints every button with the
+ * primary (white) text color, which made the transparent secondary buttons
+ * white-on-white in the light theme. Theme variables keep both themes legible.
+ */
+const SECONDARY_BUTTON_STYLE: React.CSSProperties = {
+  padding: '6px 12px',
+  fontSize: 12.5,
+  border: '1px solid var(--color-border-primary, #9ca3af)',
+  borderRadius: 6,
+  background: 'var(--color-bg-card-hover, #f3f4f6)',
+  color: 'var(--color-text-primary, #1f2937)',
+  cursor: 'pointer',
+};
+
 interface EeKeyLoginModalProps {
   open: boolean;
   /** Why the modal opened (401 vs manual), shown as the helper line. */
@@ -62,15 +77,20 @@ export function EeKeyLoginModal({ open, reason, sso, onClose, onKeySaved }: EeKe
       <div
         style={{
           width: 'min(440px, 92vw)',
-          background: 'var(--color-bg-card, #fff)',
-          color: 'var(--color-text, #1f2328)',
-          border: '1px solid var(--color-border, #d0d7de)',
+          background: 'var(--color-bg-card, #ffffff)',
+          color: 'var(--color-text-primary, #1f2937)',
+          border: '1px solid var(--color-border-primary, #d0d7de)',
           borderRadius: 8,
           padding: 20,
         }}
       >
         <h2 style={{ margin: 0, fontSize: 16 }}>登录后查看时间线</h2>
-        <p style={{ margin: '8px 0 0', fontSize: 12.5, lineHeight: 1.5, opacity: 0.8 }}>
+        <p style={{
+          margin: '8px 0 0',
+          fontSize: 12.5,
+          lineHeight: 1.5,
+          color: 'var(--color-text-secondary, #4b5563)',
+        }}>
           {reason === 'unauthorized'
             ? '此 BlueCortex EE 部署需要登录（单点登录或个人 API Key）后才能加载时间线。'
             : '可使用单点登录，或输入本租户的 X-API-Key。Key 仅保存在 sessionStorage（关闭标签页即销毁），不会写入 localStorage 或 URL。'}
@@ -95,10 +115,17 @@ export function EeKeyLoginModal({ open, reason, sso, onClose, onKeySaved }: EeKe
             使用单点登录（SSO）
           </a>
         )}
-        <div style={{ marginTop: 12, fontSize: 12, opacity: 0.75 }}>
+        <div style={{
+          marginTop: 12,
+          fontSize: 12,
+          color: 'var(--color-text-secondary, #4b5563)',
+        }}>
           {sso?.ssoEnabled === true ? '或使用 API Key（备选）：' : 'API Key：'}
           {' '}
-          <a href="/tenant/#/my-keys" style={{ color: 'inherit' }}>
+          <a href="/tenant/#/my-keys" style={{
+            color: 'var(--color-border-focus, #0969da)',
+            textDecoration: 'underline',
+          }}>
             登录后可自助创建个人 MCP 访问凭证
           </a>
         </div>
@@ -119,36 +146,24 @@ export function EeKeyLoginModal({ open, reason, sso, onClose, onKeySaved }: EeKe
             padding: '8px 10px',
             fontSize: 13,
             fontFamily: 'ui-monospace, monospace',
-            border: '1px solid var(--color-border, #d0d7de)',
+            border: '1px solid var(--color-border-primary, #d0d7de)',
             borderRadius: 6,
+            background: 'var(--color-bg-input, #ffffff)',
+            color: 'var(--color-text-primary, #1f2937)',
           }}
         />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           {reason === 'manual' && (
             <button
               onClick={logout}
-              style={{
-                padding: '6px 12px',
-                fontSize: 12.5,
-                border: '1px solid var(--color-border, #d0d7de)',
-                borderRadius: 6,
-                background: 'transparent',
-                cursor: 'pointer',
-              }}
+              style={SECONDARY_BUTTON_STYLE}
             >
               清除已存 Key 并登出
             </button>
           )}
           <button
             onClick={onClose}
-            style={{
-              padding: '6px 12px',
-              fontSize: 12.5,
-              border: '1px solid var(--color-border, #d0d7de)',
-              borderRadius: 6,
-              background: 'transparent',
-              cursor: 'pointer',
-            }}
+            style={SECONDARY_BUTTON_STYLE}
           >
             取消
           </button>

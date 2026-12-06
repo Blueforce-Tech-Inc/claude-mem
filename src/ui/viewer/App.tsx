@@ -52,6 +52,24 @@ function navigate(hash: string): void {
   window.location.hash = hash;
 }
 
+/**
+ * Text-bearing header links must override the square 36px `.icon-link` shape:
+ * otherwise the label wraps into a vertical column and overflows the button.
+ */
+const EE_TEXT_ICON_LINK_STYLE: React.CSSProperties = {
+  width: 'auto',
+  minWidth: 'max-content',
+  height: 36,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  whiteSpace: 'nowrap',
+  padding: '0 10px',
+  fontSize: 12,
+  gap: 4,
+  flexShrink: 0,
+};
+
 export function App() {
   const [currentFilter, setCurrentFilter] = useState('');
   const [contextPreviewOpen, setContextPreviewOpen] = useState(false);
@@ -392,7 +410,7 @@ export function App() {
                 className="icon-link"
                 title="API Keys / 个人访问凭证"
                 aria-label="API Keys / 个人访问凭证"
-                style={{ fontSize: 11 }}
+                style={EE_TEXT_ICON_LINK_STYLE}
               >
                 API Keys
               </a>
@@ -406,12 +424,12 @@ export function App() {
                 setEeModalReason('manual');
                 setEeModalOpen(true);
               }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              style={EE_TEXT_ICON_LINK_STYLE}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
               </svg>
-              <span style={{ fontSize: 11 }}>{eeHasKey ? 'EE Key' : '租户 Key 登录'}</span>
+              <span>{eeHasKey ? 'EE Key' : '租户 Key 登录'}</span>
             </button>
           </span>
         }
