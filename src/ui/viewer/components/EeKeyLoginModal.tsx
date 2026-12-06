@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { clearEeKey, writeEeKey } from '../ee-auth';
+import { clearEeKey, writeEeKey, type EeSsoProbe } from '../ee-auth';
 
 interface EeKeyLoginModalProps {
   open: boolean;
   /** Why the modal opened (401 vs manual), shown as the helper line. */
   reason: 'unauthorized' | 'manual';
+  /** BFF SSO availability, probed when authentication is required. */
+  sso?: EeSsoProbe | null;
   onClose: () => void;
   /** Called after a key is stored so the app can reload its data. */
   onKeySaved: () => void;
@@ -14,7 +16,7 @@ interface EeKeyLoginModalProps {
  * EE-only tenant key dialog (ee branch). The X-API-Key is kept in sessionStorage
  * for the lifetime of the tab; closing the tab discards it.
  */
-export function EeKeyLoginModal({ open, reason, onClose, onKeySaved }: EeKeyLoginModalProps) {
+export function EeKeyLoginModal({ open, reason, sso, onClose, onKeySaved }: EeKeyLoginModalProps) {
   const [value, setValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -67,12 +69,39 @@ export function EeKeyLoginModal({ open, reason, onClose, onKeySaved }: EeKeyLogi
           padding: 20,
         }}
       >
-        <h2 style={{ margin: 0, fontSize: 16 }}>租户 Key 登录</h2>
+        <h2 style={{ margin: 0, fontSize: 16 }}>登录后查看时间线</h2>
         <p style={{ margin: '8px 0 0', fontSize: 12.5, lineHeight: 1.5, opacity: 0.8 }}>
           {reason === 'unauthorized'
-            ? '后端返回 401：此 BlueCortex EE 部署需要租户 API Key。输入 X-API-Key 后将继续加载时间线。'
-            : '输入本租户的 X-API-Key。Key 仅保存在 sessionStorage（关闭标签页即销毁），不会写入 localStorage 或 URL。'}
+            ? '此 BlueCortex EE 部署需要登录（单点登录或个人 API Key）后才能加载时间线。'
+            : '可使用单点登录，或输入本租户的 X-API-Key。Key 仅保存在 sessionStorage（关闭标签页即销毁），不会写入 localStorage 或 URL。'}
         </p>
+        {sso?.ssoEnabled === true && (
+          <a
+            href="/api/sso/login?return_to=/viewer/"
+            style={{
+              display: 'block',
+              marginTop: 14,
+              padding: '9px 12px',
+              fontSize: 13,
+              textAlign: 'center',
+              textDecoration: 'none',
+              border: 'none',
+              borderRadius: 6,
+              background: 'var(--color-bg-button, #0969da)',
+              color: '#fff',
+              cursor: 'pointer',
+            }}
+          >
+            使用单点登录（SSO）
+          </a>
+        )}
+        <div style={{ marginTop: 12, fontSize: 12, opacity: 0.75 }}>
+          {sso?.ssoEnabled === true ? '或使用 API Key（备选）：' : 'API Key：'}
+          {' '}
+          <a href="/tenant/#/my-keys" style={{ color: 'inherit' }}>
+            登录后可自助创建个人 MCP 访问凭证
+          </a>
+        </div>
         <input
           ref={inputRef}
           type="password"
